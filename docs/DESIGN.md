@@ -111,3 +111,20 @@ between runs with different numbers of paths.
 **Validation.** `tests/test_sanity.py` checks the simulator against expectations worked
 out from the model for the symmetric baseline (spread capture `2 n p h`, terminal
 inventory variance `2 n p (1 - p)`, markout `-phi * I * (1 - p)` with informed flow).
+
+## Sweeps
+
+- Each strategy has one knob that trades expected PnL against inventory risk: the
+  half-spread for the symmetric baseline, the risk aversion `gamma` for A-S. Sweeping the
+  knob traces that strategy's risk/return frontier; the market axes (`k`, `sigma`,
+  informed fraction) are crossed with every knob value.
+- A-S is handed the market's true `k`, `sigma` and `T`. A real market maker has to
+  estimate them, so the simulated A-S is an upper bound on what the strategy would do.
+- Every cell uses the same seeds (common random numbers), so the differences between
+  cells come from the parameters, not from luck.
+- Output: `paths.csv` (one row per simulated path, used for the distributions) and
+  `summary.csv` (one row per cell, used for the frontier and the adverse-selection plot).
+- For the symmetric baseline, expected spread capture per step is proportional to
+  `h * exp(-k * h)`, which peaks at `h = 1 / k` (0.67 with the default `k`). That is why
+  the example frontier's mean PnL peaks near `h = 0.7`: quoting tighter earns too little
+  per fill, quoting wider gets too few fills. The default half-spreads bracket that value.

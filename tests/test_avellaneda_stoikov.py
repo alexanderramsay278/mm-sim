@@ -34,6 +34,7 @@ from mm_sim.strategies.avellaneda_stoikov import (
 )
 from mm_sim.strategies.base import Strategy
 from mm_sim.strategies.symmetric import SymmetricStrategy
+from mm_sim.sweep import SweepConfig, run_sweep
 from mm_sim.types import State
 
 awaiting_m3 = pytest.mark.xfail(
@@ -194,6 +195,17 @@ def test_inventory_aware_quoting_cuts_inventory_risk_versus_the_symmetric_baseli
     assert as_stats["terminal_inventory_std"] < 0.5 * sym_stats["terminal_inventory_std"]
     assert as_stats["pnl_std"] < sym_stats["pnl_std"]
     assert as_stats["pnl_mean"] > 0
+
+
+@awaiting_m3
+def test_sweep_harness_runs_the_a_s_strategy():
+    # The M4 harness with A-S plugged in: higher risk aversion leans harder against
+    # inventory, so less inventory is carried through the session.
+    config = SweepConfig(knobs={"avellaneda-stoikov": (0.01, 0.5)}, n_paths=20)
+    _, summary = run_sweep(config)
+    assert list(summary["gamma"]) == [0.01, 0.5]
+    low_gamma, high_gamma = summary["mean_abs_inventory"]
+    assert high_gamma < low_gamma
 
 
 # -----------------------------------------------------------------------------------------

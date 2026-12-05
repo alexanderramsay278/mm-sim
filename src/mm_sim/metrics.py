@@ -95,6 +95,7 @@ def summarize_paths(paths: Sequence[PathResult], markout_horizon: int) -> dict[s
         "mean_abs_inventory": float(column("mean_abs_inventory").mean()),
         "max_abs_inventory_mean": float(column("max_abs_inventory").mean()),
         "fills_per_path": float((column("n_bid_fills") + column("n_ask_fills")).mean()),
+        "markout_horizon": markout_horizon,
         "markout_mean": float(pooled_markouts.mean()) if len(pooled_markouts) else math.nan,
         "n_markouts": len(pooled_markouts),
     }
