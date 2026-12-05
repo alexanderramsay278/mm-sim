@@ -1,8 +1,6 @@
 # Theory notes
 
-Alex writes this file, from memory, after reading Avellaneda and Stoikov (2008), "High-frequency
-trading in a limit order book". Use your own words and your own derivations. If a section cannot
-be written cold, it is not ready to be explained in an interview.
+Alex fills each section from memory, in his own words, after reading Avellaneda and Stoikov (2008).
 
 ## 1. Model setup
 
