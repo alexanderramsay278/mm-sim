@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mm-sim"
+version = "0.1.0"
+description = "Avellaneda-Stoikov market making on a simulated limit order book: a simulation study, not a trading strategy."
+readme = "README.md"
+requires-python = ">=3.12"
+# Exact pins so every run (local and CI) uses the same numerical libraries.
+dependencies = [
+    "numpy==2.5.5",
+    "pandas==3.1.2",
+    "matplotlib==3.11.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.6",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# -ra lists every xfail and skip with its reason, so the unfinished M3 stubs stay visible.
+addopts = "-ra --strict-markers"
+# Any warning (for example a numpy divide-by-zero) is treated as a bug and fails the test.
+filterwarnings = ["error"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, import sorting, bugbear, pyupgrade and numpy-specific rules.
+select = ["E", "W", "F", "I", "B", "UP", "NPY"]

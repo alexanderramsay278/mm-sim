@@ -1,0 +1,3 @@
+# Store text files with LF endings so diffs are identical on Windows and on the Linux CI runner.
+* text=auto eol=lf
+*.png binary

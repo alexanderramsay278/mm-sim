@@ -1,0 +1,17 @@
+# Python build and bytecode
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Virtual environment
+.venv/
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+
+# Sweep outputs: regenerate with scripts/run_sweep.py and scripts/make_plots.py.
+# One small example figure is committed under docs/figures/ instead.
+results/
