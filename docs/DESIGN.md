@@ -78,3 +78,36 @@ a fixed size, and informed traders choose when to trade.
 - PnL is mark-to-market: `cash + inventory * mid`. At the end of the session this is the
   terminal wealth the paper evaluates. It values leftover inventory at the mid, i.e. it
   ignores the cost of actually getting out of the position.
+
+## Metrics
+
+**PnL decomposition.** Because fills happen at the step's starting mid, terminal PnL
+splits exactly into two parts (tested as an identity on simulated paths):
+
+- *spread capture*: the sum over fills of `sign * (mid - price)`, the half-spread earned
+  at the moment of each trade;
+- *inventory PnL*: the sum over steps of `q[i+1] * (S[i+1] - S[i])`, the gain or loss
+  from holding inventory while the mid moved.
+
+Spread capture is what a market maker is paid for; inventory PnL is the risk it carries.
+Adverse selection shows up as a negative inventory PnL on average.
+
+**Markouts.** For a fill at step `i`, the `h`-step markout is
+`sign * (S[i+h] - S[i])`: positive if the price moved our way after we traded, negative
+if it moved against us. Averaged over many fills, a negative markout is the standard
+measure of adverse selection. Fills with fewer than `h` steps left in the session are
+dropped rather than truncated, and markouts are pooled over all fills of all paths, so
+each fill counts equally. Markouts are measured from the mid, so they exclude the
+half-spread earned; edge after `h` steps is half-spread plus markout.
+
+**Sharpe-like ratio.** Mean terminal PnL divided by its standard deviation across paths.
+It is a signal-to-noise ratio for one session, not an annualised Sharpe ratio.
+
+**Inventory statistics.** Terminal inventory (mean, std), the time-average of `|q|` over
+the session, and the peak `|q|` of each path, both averaged over paths. Averaging the
+per-path peak, rather than taking the largest peak seen, keeps the number comparable
+between runs with different numbers of paths.
+
+**Validation.** `tests/test_sanity.py` checks the simulator against expectations worked
+out from the model for the symmetric baseline (spread capture `2 n p h`, terminal
+inventory variance `2 n p (1 - p)`, markout `-phi * I * (1 - p)` with informed flow).
