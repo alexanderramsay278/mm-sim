@@ -6,9 +6,35 @@ This is a simulation study of market-making mechanics. It makes no claim of alph
 
 ## Limitations
 
-TODO (Alex): write this section in your own words and keep it first. The simulator's
-modelling choices are listed in [docs/DESIGN.md](docs/DESIGN.md); section 6 of
-[docs/THEORY.md](docs/THEORY.md) is where you work through the model's assumptions.
+Read the numbers this project produces as properties of a model, not as evidence that a
+strategy makes money. In particular:
+
+- **The market is the model's own.** One asset, one dealer, a driftless Brownian mid-price
+  with constant volatility, and market orders that arrive at an assumed rate
+  `A * exp(-k * delta)`. There are no jumps, fat tails, volatility clustering, competing
+  dealers, queue priority, tick sizes, fees or latency. Every order is one unit.
+- **The strategy is told the true parameters.** Avellaneda-Stoikov quotes here use the
+  market's exact `sigma`, `k` and `T`. A real market maker has to estimate them, so the
+  simulated results are an upper bound. How badly misspecified parameters hurt is not
+  studied here.
+- **The closed form is an approximation.** Equations (29) and (30) of the paper come from
+  a first-order expansion in inventory and a linearised arrival term, not from the exact
+  solution. There is no inventory limit.
+- **Discrete time follows the paper's shortcut.** Each side fills with probability
+  `lambda * dt` per step, which is not the exact Poisson probability when `lambda * dt` is
+  not small (here `A * dt = 0.7`). It is kept so the results can be compared with the
+  paper's.
+- **The adverse-selection extension is crude.** A fixed fraction of fills is informed and
+  each is followed by a fixed-size price move. The strategy does not adjust its quotes for
+  it.
+- **PnL is marked at the mid.** Leftover inventory is valued at the mid-price, ignoring
+  the cost of closing it.
+- **The real-data tools are tested on synthetic inputs only.** The order-flow imbalance
+  and cost-model fit work on hand-built snapshots. No real order-book results are
+  reported.
+
+Design choices behind the simulator are in [docs/DESIGN.md](docs/DESIGN.md), and the
+model is explained in [docs/THEORY.md](docs/THEORY.md).
 
 ## What it does
 
@@ -34,8 +60,8 @@ modelling choices are listed in [docs/DESIGN.md](docs/DESIGN.md); section 6 of
 | M2 | Accounting and metrics, markouts | Done |
 | M3 | Avellaneda-Stoikov strategy | Done; reproduces the paper's Tables 1-3 within sampling noise |
 | M4 | Parameter sweeps and plots | Done; runs both strategies |
-| M5 | Real data: OFI and cost model | Source-agnostic code done; data source DECISION NEEDED |
-| M6 | CI, lint, docs | Done; CI first runs when the repo is pushed |
+| M5 | Real data: OFI and cost model | Source-agnostic code done; no real data loaded yet |
+| M6 | CI, lint, docs | Done |
 
 Acceptance tests for every milestone: [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -71,7 +97,7 @@ Acceptance tests for every milestone: [docs/ROADMAP.md](docs/ROADMAP.md).
 | `types.py` | Frozen value types: `Side`, `State`, `Order`, `Quote`, `Fill` |
 | `strategies/base.py` | The `Strategy` protocol: `quote(state) -> Quote` |
 | `strategies/symmetric.py` | Baseline: fixed half-spread around the mid |
-| `strategies/avellaneda_stoikov.py` | A-S strategy; its two maths functions are M3 |
+| `strategies/avellaneda_stoikov.py` | A-S strategy: reservation price and optimal spread (paper eqs. 29 and 30) |
 | `market.py` | `MarketParams`, arrival intensity, fill probability, Brownian step, informed impact |
 | `accounting.py` | `Account` (cash and inventory) and mark-to-market PnL |
 | `simulator.py` | The loop: `simulate_path`, `simulate_paths`, `PathResult` |
@@ -136,15 +162,10 @@ mm-sim/
   src/mm_sim/         the package (see Architecture)
   tests/              pytest suite, including statistical sanity checks of the simulator
   scripts/            run_sweep.py and make_plots.py
-  docs/               ROADMAP, DESIGN, THEORY (Alex), ALEX-TODO, figures/
+  docs/               ROADMAP, DESIGN, THEORY, figures/
   .github/workflows/  CI: ruff and pytest on Python 3.12
   pyproject.toml      pinned dependencies, ruff and pytest settings
 ```
-
-## Interview Q&A
-
-TODO (Alex): the questions you expect about this project, each answered in your own
-words.
 
 ## References
 

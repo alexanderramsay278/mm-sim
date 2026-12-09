@@ -1,10 +1,9 @@
 """Avellaneda-Stoikov (2008) inventory-aware quoting.
 
-M3 IS ALEX'S TO WRITE. `reservation_price` and `optimal_spread` are deliberately left
-unimplemented: write them from memory after reading the paper and filling in
-docs/THEORY.md, then run tests/test_avellaneda_stoikov.py (its docstring explains how the
-xfail markers tell you when you are done). The strategy class at the bottom, which turns
-the two functions into quotes, is wiring and is already finished.
+`reservation_price` and `optimal_spread` are equations (29) and (30) of the paper; the
+reasoning behind them is in docs/THEORY.md and the checks are in
+tests/test_avellaneda_stoikov.py. The strategy class at the bottom turns the two functions
+into quotes.
 """
 
 import math

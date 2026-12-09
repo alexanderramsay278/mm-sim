@@ -10,7 +10,7 @@ What each milestone delivers and the acceptance tests that define "done". Status
 | M2 Accounting and metrics | Done |
 | M3 Avellaneda-Stoikov strategy | Done (2026-12-05) |
 | M4 Parameter sweeps and plots | Done (both strategies) |
-| M5 Real data: OFI and cost model | Source-agnostic code done; DECISION NEEDED on the data source |
+| M5 Real data: OFI and cost model | Source-agnostic code done; real-data source not yet chosen |
 | M6 Infrastructure: CI, lint, docs | Done; CI first runs when the repo is pushed |
 
 ## M0: Scaffold, core types, symmetric baseline
@@ -114,9 +114,9 @@ Acceptance tests (`test_book.py`, `test_ofi.py`, `test_cost_model.py`):
 Still to do once the source is chosen: a loader for it, then OFI against mid-price
 changes and the c1/c2 fit on real trades and snapshots.
 
-### DECISION NEEDED: the real-data source
+### Open decision: the real-data source
 
-Alex decides; nothing data-specific gets written until then. What the code needs:
+Nothing data-specific gets written until a source is chosen. What the code needs:
 
 - top-of-book snapshots (best bid and ask, with sizes) with timestamps, for OFI;
 - trades with price, size and side (or the aggressor flag) plus the mid just before each

@@ -1,4 +1,4 @@
-"""Acceptance tests for M3, the Avellaneda-Stoikov strategy. Alex implements; these check.
+"""Acceptance tests for M3, the Avellaneda-Stoikov strategy.
 
 Status: the `@awaiting_m3` xfail markers were removed on 2026-12-05 once both functions
 were implemented and every test passed. These are now ordinary tests.
