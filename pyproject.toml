@@ -24,6 +24,10 @@ dev = [
 [tool.setuptools.packages.find]
 where = ["src"]
 
+# Ship the database schema with the package; store.py reads it at run time.
+[tool.setuptools.package-data]
+mm_sim = ["schema.sql"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # -ra lists every xfail and skip with its reason, so the unfinished M3 stubs stay visible.

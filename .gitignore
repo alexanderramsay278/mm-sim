@@ -15,3 +15,7 @@ dist/
 # Sweep outputs: regenerate with scripts/run_sweep.py and scripts/make_plots.py.
 # One small example figure is committed under docs/figures/ instead.
 results/
+
+# SQLite databases (mm_sim.store): rebuild them from a sweep rather than commit them.
+*.db
+*.sqlite
