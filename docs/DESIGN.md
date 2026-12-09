@@ -128,3 +128,35 @@ inventory variance `2 n p (1 - p)`, markout `-phi * I * (1 - p)` with informed f
   `h * exp(-k * h)`, which peaks at `h = 1 / k` (0.67 with the default `k`). That is why
   the example frontier's mean PnL peaks near `h = 0.7`: quoting tighter earns too little
   per fill, quoting wider gets too few fills. The default half-spreads bracket that value.
+
+## SQL store
+
+`store.py` keeps sweep results, and top-of-book snapshots, in a SQLite database so they can
+be queried with plain SQL (see `sql/README.md`). It uses only the standard library's
+`sqlite3` and no ORM, so every statement is ordinary SQL that can be read and run by hand.
+The tables, with the reason for each constraint, are in `schema.sql`.
+
+- **Normalised.** A run has cells and a cell has paths. A cell's parameters are stored once,
+  in `cell`, and each `path` row points to its cell instead of repeating them the way
+  `paths.csv` does.
+- **The database checks its own data.** The tables are STRICT, so a value of the wrong type
+  is rejected instead of stored. Foreign keys reject orphaned rows (SQLite only enforces
+  them when a connection asks, so `connect` does). CHECK constraints reject impossible rows:
+  an unknown strategy, both knobs or neither set, and paths that break the model's own
+  identities (terminal inventory = bid fills - ask fills; terminal PnL = spread capture +
+  inventory PnL, up to rounding).
+- **numpy integers are a trap.** `sqlite3` does not recognise `numpy.int64` and quietly
+  stores it as an 8-byte blob. `save_sweep` converts every value to plain Python first, and
+  a STRICT table would reject the blob anyway.
+- **NULL means "does not apply".** pandas' NaN becomes NULL: the knob a strategy does not
+  use, and `sharpe_like` or `markout_mean` where they are undefined. SQLite never treats two
+  NULLs as equal, so "one cell per parameter combination" is enforced by a unique index on
+  `COALESCE(gamma, half_spread)` rather than on the two knob columns.
+- **One transaction per save, values only as parameters.** A failed save leaves nothing
+  behind, and no value is ever pasted into SQL text. `read_sweep` returns exactly the
+  DataFrames `run_sweep` produced (tested bit for bit, also through the CSV files).
+- **Not stored.** The market parameters that are not swept (S0, A, T, n_steps, informed
+  impact) are not in the CSV files either, so a run's `notes` is the place to record any
+  that are not at their defaults. Individual steps and fills are not stored.
+- **Snapshot timestamps** are ISO-8601 text, which sorts in time order within one source and
+  symbol.

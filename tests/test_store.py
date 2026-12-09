@@ -1,11 +1,13 @@
 """Tests for the SQLite store: the schema and its constraints, saving and reading sweeps and
-snapshots, and the query helpers.
+snapshots, the query helpers, and the SQL files in sql/.
 
 Every database here is created in pytest's temporary folder (tmp_path), never in the repo.
 """
 
+import re
 import sqlite3
 from contextlib import closing
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -13,6 +15,8 @@ import pytest
 
 from mm_sim import store
 from mm_sim.sweep import SweepConfig, run_sweep
+
+SQL_DIR = Path(__file__).resolve().parents[1] / "sql"
 
 # Small, but it has everything the schema tells apart: both strategies (so both knob
 # columns and their NULLs), two knob values each, and runs with and without informed flow.
@@ -487,3 +491,203 @@ def test_split_statements_keeps_comments_and_skips_comment_only_text():
 def test_split_statements_reports_a_missing_semicolon():
     with pytest.raises(ValueError, match="missing semicolon"):
         store.split_statements("SELECT 1;\nSELECT 2\n")
+
+
+# --- The SQL files in sql/ ---------------------------------------------------------------
+
+WORKED = store.split_statements((SQL_DIR / "queries_worked.sql").read_text(encoding="utf-8"))
+MY_ANSWERS = SQL_DIR / "my_answers.sql"
+CELL_KEY = ["strategy", "knob", "informed_fraction"]
+
+
+@pytest.fixture(scope="module")
+def worked_db(tmp_path_factory, tiny_sweep):
+    """A read-only database holding an older decoy run, then TINY as the latest run.
+
+    Yields (connection, paths, summary) for TINY. A query that forgot to keep to the
+    latest run would pick up the decoy's rows and stop matching pandas. The decoy's very
+    tight symmetric quote against fully informed flow loses heavily, so its paths would
+    also take over the list of worst paths (Q2).
+    """
+    path = tmp_path_factory.mktemp("worked") / "worked.db"
+    decoy = SweepConfig(
+        knobs={"symmetric": (0.05, 0.7), "avellaneda-stoikov": (0.1,)},
+        informed_fractions=(0.0, 1.0),
+        n_paths=2,
+        seed=99,
+    )
+    decoy_paths, decoy_summary = run_sweep(decoy)
+    paths, summary = tiny_sweep
+    with closing(store.connect(path)) as conn:
+        store.init_schema(conn)
+        store.save_sweep(conn, decoy_summary, decoy_paths, seed=decoy.seed, notes="older run")
+        store.save_sweep(conn, summary, paths, seed=TINY.seed, notes="latest run")
+    with closing(store.connect(path, read_only=True)) as conn:
+        yield conn, paths, summary
+
+
+def _with_knob(frame: pd.DataFrame) -> pd.DataFrame:
+    """frame plus a knob column: gamma in A-S rows, half_spread in symmetric rows."""
+    return frame.assign(knob=frame["gamma"].fillna(frame["half_spread"]))
+
+
+# The pandas version of each worked query, from the sweep's own DataFrames.
+
+
+def expected_q1(paths: pd.DataFrame, summary: pd.DataFrame) -> pd.DataFrame:
+    rows = summary[(summary["strategy"] == "symmetric") & (summary["informed_fraction"] == 0)]
+    columns = ["half_spread", "pnl_mean", "pnl_std", "sharpe_like", "fills_per_path"]
+    return rows.sort_values("half_spread")[columns]
+
+
+def expected_q2(paths: pd.DataFrame, summary: pd.DataFrame) -> pd.DataFrame:
+    worst = _with_knob(paths).nsmallest(5, "terminal_pnl").rename(columns={"path": "path_index"})
+    return worst[CELL_KEY + ["path_index", "seed", "terminal_pnl", "terminal_inventory"]]
+
+
+def expected_q3(paths: pd.DataFrame, summary: pd.DataFrame) -> pd.DataFrame:
+    recomputed = (
+        _with_knob(paths)
+        .groupby(CELL_KEY, as_index=False)["terminal_pnl"]
+        .agg(n_paths="count", pnl_mean="mean", pnl_std="std")
+    )
+    stored = _with_knob(summary)[CELL_KEY + ["pnl_mean", "pnl_std"]].rename(
+        columns={"pnl_mean": "stored_pnl_mean", "pnl_std": "stored_pnl_std"}
+    )
+    both = recomputed.merge(stored, on=CELL_KEY)
+    both = both.sort_values(["strategy", "informed_fraction", "knob"])
+    return both[CELL_KEY + ["n_paths", "pnl_mean", "stored_pnl_mean", "pnl_std", "stored_pnl_std"]]
+
+
+def expected_q4(paths: pd.DataFrame, summary: pd.DataFrame) -> pd.DataFrame:
+    cells = _with_knob(summary)
+    ranks = cells.groupby(["strategy", "informed_fraction"])["sharpe_like"].rank(
+        method="min", ascending=False
+    )
+    cells = cells.assign(sharpe_rank=ranks.astype("int64"))
+    cells = cells.sort_values(["strategy", "informed_fraction", "sharpe_rank"])
+    return cells[["strategy", "informed_fraction", "knob", "sharpe_like", "sharpe_rank"]]
+
+
+def expected_q5(paths: pd.DataFrame, summary: pd.DataFrame) -> pd.DataFrame:
+    cells = _with_knob(summary)
+    twin = ["strategy", "knob", "k", "sigma"]
+    without = cells[cells["informed_fraction"] == 0][twin + ["pnl_mean"]]
+    with_informed = cells[cells["informed_fraction"] > 0]
+    pairs = with_informed.merge(without, on=twin, suffixes=("_with", "_without"))
+    pairs["pnl_change"] = pairs["pnl_mean_with"] - pairs["pnl_mean_without"]
+    pairs["pct_change"] = 100 * pairs["pnl_change"] / pairs["pnl_mean_without"]
+    pairs = pairs.sort_values(["strategy", "informed_fraction", "knob"])
+    return pairs[CELL_KEY + ["pnl_mean_without", "pnl_mean_with", "pnl_change", "pct_change"]]
+
+
+def expected_q6(paths: pd.DataFrame, summary: pd.DataFrame) -> pd.DataFrame:
+    best = (
+        summary.groupby(["informed_fraction", "strategy"])
+        .agg(sharpe=("sharpe_like", "max"), std=("pnl_std", "min"))
+        .unstack("strategy")
+    )
+    return pd.DataFrame(
+        {
+            "informed_fraction": best.index,
+            "best_sharpe_symmetric": best[("sharpe", "symmetric")].to_numpy(),
+            "best_sharpe_as": best[("sharpe", "avellaneda-stoikov")].to_numpy(),
+            "lowest_std_symmetric": best[("std", "symmetric")].to_numpy(),
+            "lowest_std_as": best[("std", "avellaneda-stoikov")].to_numpy(),
+        }
+    )
+
+
+def expected_q7(paths: pd.DataFrame, summary: pd.DataFrame) -> pd.DataFrame:
+    as_cells = summary[summary["strategy"] == "avellaneda-stoikov"]
+    sym_cells = summary[summary["strategy"] == "symmetric"]
+    market = ["k", "sigma", "informed_fraction"]
+    pairs = as_cells.merge(sym_cells, on=market, suffixes=("_as", "_sym"))
+    pairs["distance"] = (pairs["fills_per_path_as"] - pairs["fills_per_path_sym"]).abs()
+    closest = (
+        pairs.sort_values(["distance", "half_spread_sym"]).groupby(market + ["gamma_as"]).head(1)
+    )
+    closest = closest.rename(
+        columns={
+            "gamma_as": "gamma",
+            "half_spread_sym": "half_spread",
+            "fills_per_path_as": "fills_as",
+            "fills_per_path_sym": "fills_sym",
+            "pnl_mean_as": "mean_as",
+            "pnl_mean_sym": "mean_sym",
+            "pnl_std_as": "std_as",
+            "pnl_std_sym": "std_sym",
+        }
+    )
+    columns = ["informed_fraction", "gamma", "half_spread", "fills_as", "fills_sym"]
+    columns += ["mean_as", "mean_sym", "std_as", "std_sym"]
+    return closest.sort_values(["informed_fraction", "gamma"])[columns]
+
+
+# Query number in sql/queries_worked.sql -> the same computation in pandas.
+EXPECTED = {
+    1: expected_q1,
+    2: expected_q2,
+    3: expected_q3,
+    4: expected_q4,
+    5: expected_q5,
+    6: expected_q6,
+    7: expected_q7,
+}
+
+
+def assert_matches_pandas(result: pd.DataFrame, expected: pd.DataFrame) -> None:
+    """Same columns, same rows in the same order, numbers equal to 9 significant digits."""
+    pd.testing.assert_frame_equal(
+        result.reset_index(drop=True),
+        expected.reset_index(drop=True),
+        check_dtype=False,
+        rtol=1e-9,
+    )
+
+
+def test_the_worked_file_holds_seven_numbered_queries():
+    assert len(WORKED) == len(EXPECTED) == 7
+    for number, statement in enumerate(WORKED, start=1):
+        assert f"-- Q{number}. " in statement
+
+
+@pytest.mark.parametrize("number", sorted(EXPECTED))
+def test_each_worked_query_matches_a_pandas_computation(worked_db, number):
+    conn, paths, summary = worked_db
+    result = store.query(conn, WORKED[number - 1])
+    assert len(result) > 0
+    assert_matches_pandas(result, EXPECTED[number](paths, summary))
+
+
+def test_q3_reproduces_the_stored_summary_from_the_paths(worked_db):
+    conn, _, _ = worked_db
+    result = store.query(conn, WORKED[2])
+    assert (result["n_paths"] == TINY.n_paths).all()
+    np.testing.assert_allclose(result["pnl_mean"], result["stored_pnl_mean"], rtol=1e-12)
+    np.testing.assert_allclose(result["pnl_std"], result["stored_pnl_std"], rtol=1e-9)
+
+
+def test_the_exercises_file_has_six_exercises_and_no_answers():
+    text = (SQL_DIR / "exercises.sql").read_text(encoding="utf-8")
+    # Nothing but comments: every answer area is empty.
+    assert store.split_statements(text) == []
+    # re.split with a group gives [preamble, number, body, number, body, ...].
+    sections = re.split(r"^-- Exercise (\d) ", text, flags=re.MULTILINE)
+    assert sections[1::2] == ["1", "2", "3", "4", "5", "6"]
+    for body in sections[2::2]:
+        for label in ("Question:", "Hint:", "Expected result:", "Your answer:"):
+            assert label in body
+    # As it stands the file is valid SQL (all comments), so running it does nothing.
+    with closing(sqlite3.connect(":memory:")) as conn:
+        conn.executescript(text)
+
+
+@pytest.mark.skipif(not MY_ANSWERS.exists(), reason="no sql/my_answers.sql yet (sql/README.md)")
+def test_every_statement_in_my_answers_runs(worked_db):
+    conn, _, _ = worked_db
+    for statement in store.split_statements(MY_ANSWERS.read_text(encoding="utf-8")):
+        try:
+            conn.execute(statement).fetchall()
+        except sqlite3.Error as error:
+            pytest.fail(f"{error}\nin this statement:\n{statement}")
