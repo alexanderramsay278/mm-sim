@@ -1,22 +1,10 @@
 """Acceptance tests for M3, the Avellaneda-Stoikov strategy. Alex implements; these check.
 
-How the markers work
---------------------
-Every test that needs `reservation_price` or `optimal_spread` carries `@awaiting_m3`,
-which is `pytest.mark.xfail(raises=NotImplementedError, strict=True)`:
+Status: the `@awaiting_m3` xfail markers were removed on 2026-12-05 once both functions
+were implemented and every test passed. These are now ordinary tests.
 
-- Now, while the two functions raise NotImplementedError, those tests are reported as
-  XFAIL (expected failure), so the suite and CI stay green.
-- If your implementation raises anything else, or returns a wrong answer, the test FAILS
-  normally, because only NotImplementedError counts as the expected failure.
-- Once your implementation passes a test, strict mode turns the unexpected pass into a
-  failure reported as XPASS(strict). That is your cue to delete `@awaiting_m3` from it.
-
-M3 is done when no `@awaiting_m3` is left in this file and the whole suite is green.
-
-Spoiler warning: the pinned numeric test computes its expected values from the published
-formulas, which sit at the very bottom of this file. Write your implementation from
-memory first.
+The pinned numeric test computes its expected values from the published formulas, which
+sit at the bottom of this file.
 """
 
 import math
@@ -36,12 +24,6 @@ from mm_sim.strategies.base import Strategy
 from mm_sim.strategies.symmetric import SymmetricStrategy
 from mm_sim.sweep import SweepConfig, run_sweep
 from mm_sim.types import State
-
-awaiting_m3 = pytest.mark.xfail(
-    raises=NotImplementedError,
-    strict=True,
-    reason="M3 pending (Alex). XPASS(strict) means your code passes: delete @awaiting_m3 here",
-)
 
 # A spread of (gamma, sigma, t_remaining) cases, all with sigma > 0 and t_remaining > 0.
 RISK_CASES = [(0.1, 2.0, 1.0), (0.5, 1.0, 0.3), (0.01, 3.0, 0.05)]
@@ -71,7 +53,6 @@ def test_refuses_to_quote_after_the_session_ends():
 # --- Reservation price -------------------------------------------------------------------
 
 
-@awaiting_m3
 def test_reservation_price_equals_mid_when_flat():
     for mid in (50.0, 100.0):
         for gamma, sigma, t_remaining in RISK_CASES:
@@ -79,7 +60,6 @@ def test_reservation_price_equals_mid_when_flat():
             assert r == pytest.approx(mid), (mid, gamma, sigma, t_remaining)
 
 
-@awaiting_m3
 def test_long_inventory_shades_below_mid_and_short_inventory_above():
     for gamma, sigma, t_remaining in RISK_CASES:
         for q in (1, 5):
@@ -87,7 +67,6 @@ def test_long_inventory_shades_below_mid_and_short_inventory_above():
             assert reservation_price(100.0, -q, gamma, sigma, t_remaining) > 100.0
 
 
-@awaiting_m3
 def test_reservation_price_shift_is_antisymmetric_in_inventory():
     for gamma, sigma, t_remaining in RISK_CASES:
         long_shift = reservation_price(100.0, 4, gamma, sigma, t_remaining) - 100.0
@@ -95,13 +74,11 @@ def test_reservation_price_shift_is_antisymmetric_in_inventory():
         assert long_shift == pytest.approx(-short_shift)
 
 
-@awaiting_m3
 def test_reservation_price_equals_mid_when_no_time_is_left():
     for q in (-7, 3, 20):
         assert reservation_price(100.0, q, 0.1, 2.0, 0.0) == pytest.approx(100.0)
 
 
-@awaiting_m3
 def test_reservation_price_shift_grows_with_inventory_and_risk():
     def shift(q=3, gamma=0.1, sigma=2.0, t_remaining=0.5):
         return abs(reservation_price(100.0, q, gamma, sigma, t_remaining) - 100.0)
@@ -112,7 +89,6 @@ def test_reservation_price_shift_grows_with_inventory_and_risk():
     assert shift(t_remaining=0.1) < shift(t_remaining=0.5) < shift(t_remaining=1.0)
 
 
-@awaiting_m3
 def test_reservation_price_depends_on_sigma_and_time_only_through_remaining_variance():
     # sigma**2 * t_remaining is 1.0 in both cases.
     a = reservation_price(100.0, 3, 0.1, 2.0, 0.25)
@@ -123,7 +99,6 @@ def test_reservation_price_depends_on_sigma_and_time_only_through_remaining_vari
 # --- Optimal spread ----------------------------------------------------------------------
 
 
-@awaiting_m3
 def test_spread_is_positive():
     for gamma in (0.001, 0.1, 1.0, 5.0):
         for sigma in (0.5, 2.0):
@@ -132,7 +107,6 @@ def test_spread_is_positive():
                     assert optimal_spread(gamma, sigma, k, t_remaining) > 0
 
 
-@awaiting_m3
 def test_spread_increases_with_remaining_variance():
     # gamma and k fixed: more volatility or more time left means more risk still to carry.
     def spread(sigma=2.0, t_remaining=0.5):
@@ -144,13 +118,11 @@ def test_spread_increases_with_remaining_variance():
     assert spread(sigma=2.0, t_remaining=0.25) == pytest.approx(spread(sigma=1.0, t_remaining=1.0))
 
 
-@awaiting_m3
 def test_spread_decreases_in_k():
     spreads = [optimal_spread(0.1, 2.0, k, 0.5) for k in (0.5, 1.0, 1.5, 3.0, 10.0)]
     assert all(wider > tighter for wider, tighter in pairwise(spreads))
 
 
-@awaiting_m3
 def test_spread_tends_to_the_risk_neutral_value_as_risk_aversion_vanishes():
     for k in (0.5, 1.5, 4.0):
         assert optimal_spread(1e-8, 2.0, k, 0.5) == pytest.approx(2 / k, rel=1e-5)
@@ -159,7 +131,6 @@ def test_spread_tends_to_the_risk_neutral_value_as_risk_aversion_vanishes():
 # --- The strategy ------------------------------------------------------------------------
 
 
-@awaiting_m3
 def test_quotes_straddle_the_reservation_price_symmetrically():
     gamma, k, sigma, T = 0.1, 1.5, 2.0, 1.0
     strategy = AvellanedaStoikovStrategy(gamma=gamma, k=k, sigma=sigma, T=T)
@@ -170,7 +141,6 @@ def test_quotes_straddle_the_reservation_price_symmetrically():
         assert quote.ask - quote.bid == pytest.approx(optimal_spread(gamma, sigma, k, T - t))
 
 
-@awaiting_m3
 def test_pinned_textbook_case():
     # The paper's simulation parameters (sigma = 2, gamma = 0.1, k = 1.5), halfway through
     # the session, long 3 units. The expected values come from the published formulas
@@ -182,7 +152,6 @@ def test_pinned_textbook_case():
     assert optimal_spread(gamma, sigma, k, t_remaining) == pytest.approx(expected_spread)
 
 
-@awaiting_m3
 def test_inventory_aware_quoting_cuts_inventory_risk_versus_the_symmetric_baseline():
     # The paper's headline result (Section 4): leaning quotes against inventory keeps it
     # near zero, so terminal inventory and PnL are far less dispersed than for a strategy
@@ -197,7 +166,6 @@ def test_inventory_aware_quoting_cuts_inventory_risk_versus_the_symmetric_baseli
     assert as_stats["pnl_mean"] > 0
 
 
-@awaiting_m3
 def test_sweep_harness_runs_the_a_s_strategy():
     # The M4 harness with A-S plugged in: higher risk aversion leans harder against
     # inventory, so less inventory is carried through the session.

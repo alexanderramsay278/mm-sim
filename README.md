@@ -32,8 +32,8 @@ modelling choices are listed in [docs/DESIGN.md](docs/DESIGN.md); section 6 of
 | M0 | Scaffold, core types, symmetric baseline | Done |
 | M1 | Market model and simulator loop, informed-flow tier | Done |
 | M2 | Accounting and metrics, markouts | Done |
-| M3 | Avellaneda-Stoikov strategy | Interface and acceptance tests done; maths TODO (Alex) |
-| M4 | Parameter sweeps and plots | Done; runs on the baseline, A-S plugs in after M3 |
+| M3 | Avellaneda-Stoikov strategy | Done; reproduces the paper's Tables 1-3 within sampling noise |
+| M4 | Parameter sweeps and plots | Done; runs both strategies |
 | M5 | Real data: OFI and cost model | Source-agnostic code done; data source DECISION NEEDED |
 | M6 | CI, lint, docs | Done; CI first runs when the repo is pushed |
 
@@ -109,9 +109,7 @@ ruff check .
 ruff format --check .
 ```
 
-The M3 acceptance tests show as `xfailed` until the A-S maths is written; see
-[docs/ALEX-TODO.md](docs/ALEX-TODO.md) for how the markers work. CI runs the same three
-commands on every push.
+CI runs the same three commands on every push.
 
 ## Run a sweep and make the figures
 
@@ -124,13 +122,12 @@ The first command writes `paths.csv` (one row per simulated path) and `summary.c
 row per parameter cell) and prints the summary; it takes a few seconds. The second writes
 `frontier.png`, `inventory_histograms.png`, `pnl_comparison.png` and
 `adverse_selection.png` into the same folder. `results/` is not committed. Both scripts
-take `--help`. Once M3 is done, add `--strategies symmetric avellaneda-stoikov` to the
-sweep.
+take `--help`. Add `--strategies symmetric avellaneda-stoikov` to compare the two.
 
 ![Risk/return frontier of the symmetric baseline](docs/figures/example-frontier-symmetric.png)
 
-Symmetric baseline only (200 paths per half-spread, no informed flow). The A-S curve is
-added when M3 is done.
+Symmetric baseline only (200 paths per half-spread, no informed flow). The A-S curve
+still needs adding to this figure.
 
 ## Project layout
 

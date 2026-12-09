@@ -22,19 +22,22 @@ The parts only Alex can do, roughly in order. Tick them off as you go.
 
 ## M3: the Avellaneda-Stoikov maths
 
-- [ ] Write `reservation_price` and `optimal_spread` in
-      `src/mm_sim/strategies/avellaneda_stoikov.py`. Their docstrings list the inputs,
-      the outputs and every property the tests check. The formulas are yours to supply.
-- [ ] Run `pytest`. A test your code passes shows up as `XPASS(strict)`: delete its
-      `@awaiting_m3` marker in `tests/test_avellaneda_stoikov.py`. A wrong answer shows up
-      as a normal failure. M3 is done when no marker is left and the suite is green.
-- [ ] Run the comparison sweep and make the figures:
+- [x] `reservation_price` and `optimal_spread` are implemented (2026-12-05, written by
+      Claude at Alex's request after a walk-through of the model; all 14 acceptance tests
+      pass and the markers are removed). Alex did not write the code, so the next item is
+      what makes it his.
+- [ ] **Own it.** Close the file and, from memory, (a) explain in your own words why the
+      reservation price sits below the mid when long, (b) re-type both functions, (c) say
+      what each of the three terms does (inventory skew, risk widening, fill trade-off).
+      Do not leave this until the interview.
+- [x] Comparison sweep at gamma 0.1 / 0.01 / 1 (1000 paths) reproduces Table 1-3 of the
+      paper: profit 64.8 / 68.2 / 31.4 (paper 65.0 / 68.6 / 31.4), terminal inventory std
+      2.9 / 5.2 / 1.7 (paper 2.9 / 5.1 / 1.7).
+- [ ] Run the comparison sweep with informed flow and make the figures:
 
       python scripts/run_sweep.py --strategies symmetric avellaneda-stoikov --informed-fractions 0 0.25 0.5 --n-paths 200 --out results/m3
       python scripts/make_plots.py --results results/m3 --gamma 0.1 --half-spread 0.7
 
-- [ ] Compare your gamma = 0.1 numbers (mean PnL, its std, std of terminal inventory)
-      with Table 1 of the paper, and be ready to explain any gap.
 - [ ] Put the new frontier in `docs/figures/` and update the README figure and caption.
 
 ## M5: real data

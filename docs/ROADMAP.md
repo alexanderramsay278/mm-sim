@@ -8,8 +8,8 @@ What each milestone delivers and the acceptance tests that define "done". Status
 | M0 Scaffold, core types, symmetric baseline | Done |
 | M1 Market model and simulator loop | Done |
 | M2 Accounting and metrics | Done |
-| M3 Avellaneda-Stoikov strategy | Interface and tests done; maths pending (Alex) |
-| M4 Parameter sweeps and plots | Done (baseline now, A-S after M3) |
+| M3 Avellaneda-Stoikov strategy | Done (2026-12-05) |
+| M4 Parameter sweeps and plots | Done (both strategies) |
 | M5 Real data: OFI and cost model | Source-agnostic code done; DECISION NEEDED on the data source |
 | M6 Infrastructure: CI, lint, docs | Done; CI first runs when the repo is pushed |
 
@@ -61,10 +61,10 @@ Acceptance tests (`test_accounting.py`, `test_metrics.py`, `test_sanity.py`):
 ## M3: Avellaneda-Stoikov strategy
 
 Delivers: `AvellanedaStoikovStrategy(gamma, k, sigma, T)`, which quotes symmetrically
-around the reservation price. The wiring is done. `reservation_price` and
-`optimal_spread` raise `NotImplementedError` until Alex writes them.
+around the reservation price. Done 2026-12-05: `reservation_price` and `optimal_spread`
+are implemented and every test below passes.
 
-Acceptance tests (`test_avellaneda_stoikov.py`, marked strict xfail until implemented):
+Acceptance tests (`test_avellaneda_stoikov.py`):
 - reservation price: equals the mid when flat or when no time is left; below the mid
   when long and above when short, by equal and opposite amounts; its distance from the
   mid grows with inventory, gamma, sigma and time left, and depends on sigma and time
@@ -135,8 +135,8 @@ GitHub Actions workflow (`.github/workflows/ci.yml`: ruff lint, ruff format chec
 pytest on Python 3.12), `.gitignore`, and the README with commands documented (no
 Makefile).
 
-Acceptance: `ruff check .`, `ruff format --check .` and `pytest` pass locally (pytest
-shows the M3 tests as xfailed); the CI run is green once the repo is on GitHub.
+Acceptance: `ruff check .`, `ruff format --check .` and `pytest` pass locally; the CI run
+is green once the repo is on GitHub.
 
 ## Re-aim (proposed 2026-12-05): adverse selection, markouts and a spread/slope cost model
 

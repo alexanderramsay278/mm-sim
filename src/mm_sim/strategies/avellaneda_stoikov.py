@@ -7,6 +7,7 @@ xfail markers tell you when you are done). The strategy class at the bottom, whi
 the two functions into quotes, is wiring and is already finished.
 """
 
+import math
 from dataclasses import dataclass
 
 from mm_sim.types import Quote, State
@@ -39,7 +40,11 @@ def reservation_price(
         - it depends on sigma and t_remaining only through the remaining price variance
           sigma**2 * t_remaining.
     """
-    raise NotImplementedError("Alex writes this: see docs/THEORY.md")
+    # Holding q units for the rest of the session has variance q^2 * sigma^2 * t_remaining.
+    # Pricing that risk at gamma/2 per unit of variance, one more unit costs about
+    # gamma * sigma^2 * t_remaining per unit already held. So the personal price sits
+    # that far below the mid per unit held when long, and that far above when short.
+    return mid - inventory * gamma * sigma**2 * t_remaining
 
 
 def optimal_spread(gamma: float, sigma: float, k: float, t_remaining: float) -> float:
@@ -65,7 +70,13 @@ def optimal_spread(gamma: float, sigma: float, k: float, t_remaining: float) -> 
         - as gamma tends to 0 it tends to the risk-neutral spread 2 / k;
         - it does not depend on inventory (inventory moves the centre, not the width).
     """
-    raise NotImplementedError("Alex writes this: see docs/THEORY.md")
+    # Two parts. The risk part widens the quotes when inventory risk is still large
+    # (high gamma, high volatility, lots of time left) and vanishes at the end of the
+    # session. The fill part is the profit-per-fill versus fills trade-off from the
+    # exponential fill rate; as gamma -> 0 it tends to 2 / k.
+    risk_part = gamma * sigma**2 * t_remaining
+    fill_part = (2 / gamma) * math.log(1 + gamma / k)
+    return risk_part + fill_part
 
 
 @dataclass(frozen=True)
