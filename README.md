@@ -140,20 +140,42 @@ CI runs the same three commands on every push.
 ## Run a sweep and make the figures
 
 ```
-python scripts/run_sweep.py --out results/example --informed-fractions 0 0.25 0.5 --n-paths 200
-python scripts/make_plots.py --results results/example
+python scripts/run_sweep.py --strategies symmetric avellaneda-stoikov \
+    --gammas 0.01 0.03 0.1 0.3 1 3 --half-spreads 0.2 0.4 0.6 0.8 1.0 1.4 2.0 \
+    --informed-fractions 0 0.25 0.5 --n-paths 500 --out results/final
+python scripts/make_plots.py --results results/final --informed-fraction 0 --gamma 0.1 --half-spread 0.8
 ```
 
 The first command writes `paths.csv` (one row per simulated path) and `summary.csv` (one
-row per parameter cell) and prints the summary; it takes a few seconds. The second writes
-`frontier.png`, `inventory_histograms.png`, `pnl_comparison.png` and
-`adverse_selection.png` into the same folder. `results/` is not committed. Both scripts
-take `--help`. Add `--strategies symmetric avellaneda-stoikov` to compare the two.
+row per parameter cell) and prints the summary. The second writes `frontier.png`,
+`inventory_histograms.png`, `pnl_comparison.png` and `adverse_selection.png` into the same
+folder. `results/` is not committed. Both scripts take `--help`.
 
-![Risk/return frontier of the symmetric baseline](docs/figures/example-frontier-symmetric.png)
+## Results
 
-Symmetric baseline only (200 paths per half-spread, no informed flow). The A-S curve
-still needs adding to this figure.
+Defaults: `k = 1.5`, `sigma = 2`, `T = 1`, 500 seeded paths per cell, every strategy facing
+the same random draws.
+
+![Risk/return frontier: symmetric baseline against Avellaneda-Stoikov](docs/figures/frontier.png)
+
+Each point is one setting of a strategy's knob (half-spread `h` for the baseline, risk
+aversion `gamma` for A-S). The A-S curve sits above and to the left of the baseline: for
+the same mean PnL it carries far less risk. At comparable mean PnL (baseline `h = 0.8`:
+66.8; A-S `gamma = 0.1`: 64.6), A-S has about half the PnL standard deviation (6.6 against
+13.1) and a third of the terminal-inventory standard deviation (2.9 against 7.5). The
+numbers match Tables 1 to 3 of Avellaneda and Stoikov (2008) within sampling noise. This is
+a result about the model's own market, not about real markets (see Limitations).
+
+![Terminal PnL distribution: symmetric against A-S](docs/figures/pnl-comparison.png)
+
+![Markouts and PnL against the share of informed flow](docs/figures/adverse-selection.png)
+
+With informed flow, fills are followed by price moves against the market maker, so mean
+markouts turn negative and PnL falls for both strategies. A-S is not aware of
+informed flow and still loses less here (PnL down 10.4 against 15.0 for the baseline at an
+informed share of 0.5). Likely because it holds less inventory when the price moves, but
+that explanation is untested. It is not a sign that A-S handles adverse selection: it does
+not try to.
 
 ## Project layout
 
