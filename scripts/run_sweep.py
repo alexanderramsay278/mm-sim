@@ -1,17 +1,18 @@
-"""Run a parameter sweep and write the results to CSV.
+"""Run a parameter sweep and write the results to CSV, and optionally to a database.
 
-Example (the symmetric baseline only, until M3 is implemented):
+Example:
 
-    python scripts/run_sweep.py --out results/example --informed-fractions 0 0.25 0.5
-
-Once M3 is done, add the A-S strategy with: --strategies symmetric avellaneda-stoikov
+    python scripts/run_sweep.py --strategies symmetric avellaneda-stoikov --out results/example
 
 Writes <out>/paths.csv (one row per simulated path) and <out>/summary.csv (one row per cell).
+With --db, the sweep is also stored as a new run in that SQLite database (mm_sim.store).
 """
 
 import argparse
+from contextlib import closing
 from pathlib import Path
 
+from mm_sim.store import connect, init_schema, save_sweep
 from mm_sim.sweep import KNOB, SweepConfig, run_sweep
 
 SUMMARY_COLUMNS = [
@@ -57,7 +58,13 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--markout-horizon", type=int, default=5)
     parser.add_argument("--out", type=Path, default=Path("results/latest"))
+    parser.add_argument(
+        "--db", type=Path, help="also store the sweep as a new run in this SQLite database"
+    )
+    parser.add_argument("--notes", help="free text stored with the run (needs --db)")
     args = parser.parse_args(argv)
+    if args.notes is not None and args.db is None:
+        parser.error("--notes needs --db")
 
     knob_values = {"symmetric": args.half_spreads, "avellaneda-stoikov": args.gammas}
     config = SweepConfig(
@@ -76,6 +83,13 @@ def main(argv: list[str] | None = None) -> None:
     summary.to_csv(args.out / "summary.csv", index=False)
     print(summary[SUMMARY_COLUMNS].to_string(index=False, float_format="{:.3f}".format))
     print(f"\nWrote {len(paths)} path rows and {len(summary)} cells to {args.out}")
+
+    if args.db is not None:
+        args.db.parent.mkdir(parents=True, exist_ok=True)
+        with closing(connect(args.db)) as conn:
+            init_schema(conn)
+            run_id = save_sweep(conn, summary, paths, seed=args.seed, notes=args.notes)
+        print(f"Stored as run {run_id} in {args.db}")
 
 
 if __name__ == "__main__":
