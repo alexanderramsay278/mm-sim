@@ -177,13 +177,29 @@ informed share of 0.5). Likely because it holds less inventory when the price mo
 that explanation is untested. It is not a sign that A-S handles adverse selection: it does
 not try to.
 
+## Query the results with SQL
+
+Sweep results can be stored in a SQLite database (standard-library `sqlite3`, no server) and
+queried with plain SQL:
+
+```
+python scripts/run_sweep.py --strategies symmetric avellaneda-stoikov --informed-fractions 0 0.25 0.5 --n-paths 200 --out results/sql --db results/sweeps.db
+python scripts/sql_shell.py results/sweeps.db sql/queries_worked.sql
+```
+
+The schema (`src/mm_sim/schema.sql`) has runs, parameter cells, per-path results and
+order-book snapshots, with constraints and foreign keys. `sql/queries_worked.sql` has
+seven annotated queries (joins, grouping, window functions, a CTE), each tested against
+the same quantity computed in pandas. Details are in [sql/README.md](sql/README.md).
+
 ## Project layout
 
 ```
 mm-sim/
-  src/mm_sim/         the package (see Architecture)
+  src/mm_sim/         the package (see Architecture), including schema.sql and store.py
   tests/              pytest suite, including statistical sanity checks of the simulator
-  scripts/            run_sweep.py and make_plots.py
+  scripts/            run_sweep.py, make_plots.py, store_sweep.py, sql_shell.py
+  sql/                worked queries, exercises and a guide
   docs/               ROADMAP, DESIGN, THEORY, figures/
   .github/workflows/  CI: ruff and pytest on Python 3.12
   pyproject.toml      pinned dependencies, ruff and pytest settings
